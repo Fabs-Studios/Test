@@ -12,7 +12,7 @@ local Camera = workspace.CurrentCamera
 
 local Character = Player.Character
 local Humanoid = Character:WaitForChild("Humanoid")
-local Animator = Character:WaitForChild("Animator")
+local Animator = Humanoid:WaitForChild("Animator")
 
 -- Config that stores all movement settings
 local Config = {
