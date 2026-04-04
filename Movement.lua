@@ -70,6 +70,7 @@ local States = {
 	Dashing = false,
 }
 
+-- Animation cache that prevents animations from being played over
 local AnimationTracks = {}
 
 local function PlayAnimation(Animation: Animation)
@@ -230,13 +231,21 @@ function Dash()
 	local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
 	if not HumanoidRootPart then return end -- Prevents the player 
 	
+	local Attachment = Instance.new("Attachment")
+	Attachment.Name = "DashAttachment"
+	Attachment.Parent = HumanoidRootPart
+	
 	local LinearVelocity = Instance.new("LinearVelocity")
-    LinearVelocity.MaxForce = Vector3.new(1e6, 1e6, 1e6)
-	LinearVelocity.VectorVelocity = HumanoidRootPart.CFrame.LookVector * DashConfig.Velocity.Force
+	LinearVelocity.Attachment0 = Attachment
+	LinearVelocity.MaxForce = math.huge
+	LinearVelocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+	LinearVelocity.RelativeTo = Enum.ActuatorRelativeTo.Attachment0
+	LinearVelocity.VectorVelocity = Vector3.new(0, 0, -DashConfig.Velocity.Force)
 	LinearVelocity.Parent = HumanoidRootPart
 	
  	task.delay(DashConfig.Velocity.Duration, function() -- Stops the LinearVelocity after the duration
 		LinearVelocity:Destroy()
+		Attachment:Destroy()
 		SetState("Base")
    end)
 end
