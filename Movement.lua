@@ -6,15 +6,14 @@ local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
 local Debris = game:GetService("Debris")
 
-
+-- Player and character references
 local Player = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
-
 local Character = Player.Character
 local Humanoid = Character:WaitForChild("Humanoid")
 local Animator = Humanoid:WaitForChild("Animator")
 
--- Config that stores all movement settings
+-- Configs for the movement states
 local Config = {
 	Sprinting = {
 		WalkSpeed = 20,
@@ -63,16 +62,17 @@ local Config = {
 	}
 }
 
--- States table that keeps track of the current states of the Player
+-- Tracks movement states
 local States = {
 	Sprinting = false,
 	Crouching = false,
 	Dashing = false,
 }
 
--- Animation cache that prevents animations from being played over
+-- Cache for animations
 local AnimationTracks = {}
 
+-- Function that plays the animation given
 local function PlayAnimation(Animation: Animation)
 	local Track = AnimationTracks[Animation]
 	
@@ -90,25 +90,25 @@ local function PlayAnimation(Animation: Animation)
 	return Track
 end
 
+-- Function to stop an animation
 local function StopAnimation(Animation: Animation)
 	if AnimationTracks[Animation] then
 		AnimationTracks[Animation]:Stop()
 	end
 end
 
--- Camera FOV transitions
-local FOVTween -- Localizes current FOV Tween
-
+-- Tween for smooth FOV transitions
+local FOVTween 
 local function SetFOV(FOV: number)
-	if FOVTween then -- Stops ongoing FOV Tweens
+	if FOVTween then 
 		FOVTween:Cancel()
 	end
 	
-	FOVTween = TweenService:Create(Camera, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {FieldOfView = FOV} ) -- Creates the FOV Tween
+	FOVTween = TweenService:Create(Camera, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {FieldOfView = FOV} )
 	FOVTween:Play()
 end
 
--- Highlight effects
+-- Highlight visuals
 local function SetHighlight(Highlight: Highlight)
 	Highlight.Parent = Character
 	
@@ -116,8 +116,8 @@ local function SetHighlight(Highlight: Highlight)
 	Debris:AddItem(Highlight, 0.25)
 end
 
-local ExclusiveStates = { "Sprinting", "Crouching", "Dashing" } -- Lists states that are meant to be exclusive
-
+-- Ensures only one exclusive state can be active at a given time
+local ExclusiveStates = { "Sprinting", "Crouching", "Dashing" }
 local function SetExclusiveStates(StateName)
 	for i = 1, #ExclusiveStates do
 		local name = ExclusiveStates[i]
@@ -125,38 +125,39 @@ local function SetExclusiveStates(StateName)
 	end
 end
 
--- State manager
+-- Updates humanoid properties, states and visual effects
 local function SetState(StateName: string)
-	local StateConfig = Config[StateName] -- Localizes the state config
-	if not StateConfig then return end -- Checks if the state config exists
+	local StateConfig = Config[StateName] 
+	if not StateConfig then return end 
 	
-	Humanoid.WalkSpeed = StateConfig.WalkSpeed -- Sets the Walkspeed
-	Humanoid.JumpHeight = StateConfig.JumpHeight -- Sets the JumpHeight
+	Humanoid.WalkSpeed = StateConfig.WalkSpeed 
+	Humanoid.JumpHeight = StateConfig.JumpHeight 
 	
-	SetFOV(StateConfig.FOV) -- Uses the SetFOV function to give the player the FOV of that specific state
+	SetFOV(StateConfig.FOV) 
 	
 	local Highlight = StateConfig.Highlight 
-	if Highlight then -- Checks if the Highlight exists for that specific state
-		SetHighlight(Highlight:Clone()) -- Uses the SetHighlight function to give the player the highlight 
+	if Highlight then 
+		SetHighlight(Highlight:Clone()) 
 	end
 	
 	SetExclusiveStates(StateName)
 end
 
--- Sprinting System
+-- Sprinting function
 function Sprint(IsSprinting: boolean)
-	local SprintConfig = Config.Sprinting -- Localizes the state config
+	local SprintConfig = Config.Sprinting 
 	
 	local function Start()
-		if States.Dashing or States.Crouching then return end -- Makes sure the player cant sprint while Dashing or Sprinting
+		if States.Dashing or States.Crouching then return end
 		
-		SetState("Sprinting") -- Gives the player the Sprinting State
+		SetState("Sprinting") 
 		PlayAnimation(SprintConfig.Animation)
 		SprintConfig.Sounds.Start:Play()
 		
+		-- Stops if the player stops moving
 		task.spawn(function()
 			while States.Sprinting do
-				if Humanoid.MoveDirection.Magnitude < 0.1 then -- Stops the sprint when the player is idle
+				if Humanoid.MoveDirection.Magnitude < 0.1 then 
 					Sprint(false)
 					break
 				end
@@ -166,7 +167,7 @@ function Sprint(IsSprinting: boolean)
 	end
 	
 	local function Stop()
-		if States.Sprinting then -- Does the following only if the Sprinting state is active
+		if States.Sprinting then 
 			SetState("Base")
 			SprintConfig.Sounds.Stop:Play()
 		end
@@ -177,25 +178,26 @@ function Sprint(IsSprinting: boolean)
 	(IsSprinting and Start or Stop)()
 end
 
--- Crouching System
+-- Crouching function
 function Crouch(IsCrouching: boolean)
-	local CrouchConfig = Config.Crouching -- Localizes the crouch config
+	local CrouchConfig = Config.Crouching
 	
 	local function Start()
-		if States.Dashing then return end -- Prevents the player from Crouching while Dashing
-		if States.Sprinting then Sprint(false) end -- Stops the player from sprinting if they are about to crouch
+		if States.Dashing then return end
+		if States.Sprinting then Sprint(false) end
 		
-		SetState("Crouching") -- Gives the player the Crouching State
-		CrouchConfig.Sounds.Start:Play() -- Plays the Crouch Start sound
+		SetState("Crouching")
+		CrouchConfig.Sounds.Start:Play()
 		
+		-- Switches between idle / walk crouching anims
 		task.spawn(function()
 			while States.Crouching do
-				if Humanoid.MoveDirection.Magnitude > 0 then -- Plays the walking animation if the player is moving
-					PlayAnimation(CrouchConfig.Animations.Walk) -- Plays the Walk anim
-					StopAnimation(CrouchConfig.Animations.Idle) -- Stops the Idle anim
+				if Humanoid.MoveDirection.Magnitude > 0 then
+					PlayAnimation(CrouchConfig.Animations.Walk)
+					StopAnimation(CrouchConfig.Animations.Idle)
 				else
-					StopAnimation(CrouchConfig.Animations.Walk) -- Stpps the Walk anim
-					PlayAnimation(CrouchConfig.Animations.Idle) -- Plays the Idle anim
+					StopAnimation(CrouchConfig.Animations.Walk)
+					PlayAnimation(CrouchConfig.Animations.Idle)
 				end
 				task.wait(0.1)
 			end
@@ -203,7 +205,7 @@ function Crouch(IsCrouching: boolean)
 	end
 
 	local function Stop()
-		if States.Crouching then -- Does the following only if the crouching state is active 
+		if States.Crouching then
 			SetState("Base")
 			CrouchConfig.Sounds.Stop:Play()
 		end
@@ -215,22 +217,23 @@ function Crouch(IsCrouching: boolean)
 	(IsCrouching and Start or Stop)()
 end
 
--- Dashing
+-- Dashing function
 function Dash()
-	local DashConfig = Config.Dashing -- Localizes the dash config
+	local DashConfig = Config.Dashing 
 	
-	if States.Dashing then return end -- Prevents the player to dash while already dashing
+	if States.Dashing then return end
 	
-	if States.Sprinting then Sprint(false) end -- Stops sprinting
-	if States.Crouching then Crouch(false) end -- Stops crouching
+	if States.Sprinting then Sprint(false) end 
+	if States.Crouching then Crouch(false) end 
 	
-	SetState("Dashing") -- Gives the player the dashing state
+	SetState("Dashing") 
 	DashConfig.Sound:Play()
 	PlayAnimation(DashConfig.Animation)
 	
 	local HumanoidRootPart = Character:FindFirstChild("HumanoidRootPart")
-	if not HumanoidRootPart then return end -- Prevents the player 
+	if not HumanoidRootPart then return end 
 	
+	-- Physics for forward movement
 	local Attachment = Instance.new("Attachment")
 	Attachment.Name = "DashAttachment"
 	Attachment.Parent = HumanoidRootPart
@@ -243,26 +246,27 @@ function Dash()
 	LinearVelocity.VectorVelocity = Vector3.new(0, 0, -DashConfig.Velocity.Force)
 	LinearVelocity.Parent = HumanoidRootPart
 	
- 	task.delay(DashConfig.Velocity.Duration, function() -- Stops the LinearVelocity after the duration
+	-- Resets the state to Base after the velocity duration
+ 	task.delay(DashConfig.Velocity.Duration, function() 
 		LinearVelocity:Destroy()
 		Attachment:Destroy()
 		SetState("Base")
    end)
 end
 
--- Input Handling (Maps the key presses to the movement)
+-- Input handling
 UserInputService.InputBegan:Connect(function(input, Processed)
 	if Processed then return end
 	
-	if input.KeyCode == Config.Sprinting.Bind then -- Binds sprint
+	if input.KeyCode == Config.Sprinting.Bind then
 		Sprint(true)
 	end
 	
-	if input.KeyCode == Config.Crouching.Bind then -- Binds crouching
+	if input.KeyCode == Config.Crouching.Bind then
 		Crouch(true)
 	end
 	
-	if input.KeyCode == Config.Dashing.Bind then -- Binds dashing
+	if input.KeyCode == Config.Dashing.Bind then
 		Dash()
 	end
 end)
@@ -270,11 +274,11 @@ end)
 UserInputService.InputEnded:Connect(function(input, Processed)
 	if Processed then return end
 	
-	if input.KeyCode == Config.Sprinting.Bind then -- Binds sprint
+	if input.KeyCode == Config.Sprinting.Bind then
 		Sprint(false)
 	end
 	
-	if input.KeyCode == Config.Crouching.Bind then -- Binds crouching
+	if input.KeyCode == Config.Crouching.Bind then
 		Crouch(false)
 	end
 end)
